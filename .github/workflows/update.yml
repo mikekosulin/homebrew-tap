@@ -1,4 +1,4 @@
-# Keeps Formula/kanareika.rb at the latest kanareika release: every six hours, and on demand (Actions → Run
+# Keeps Formula/kanareika.rb and Formula/dq.rb at the latest releases: every six hours, and on demand (Actions → Run
 # workflow). Uses this repository's own token only; nothing is stored anywhere.
 name: Update the formula
 
@@ -29,14 +29,23 @@ jobs:
           gh release download "$tag" --repo mikekosulin/kanareika --pattern SHA256SUMS --dir "$RUNNER_TEMP"
           bin/formula.sh "$tag" "$RUNNER_TEMP/SHA256SUMS" > Formula/kanareika.rb
           echo "TAG=$tag" >> "$GITHUB_ENV"
+      - name: Latest dq release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$(gh release view --repo mikekosulin/dq --json tagName --jq .tagName)" || { echo "no dq release"; exit 0; }
+          mkdir -p "$RUNNER_TEMP/dq"
+          gh release download "$tag" --repo mikekosulin/dq --pattern SHA256SUMS --dir "$RUNNER_TEMP/dq"
+          bin/dq-formula.sh "$tag" "$RUNNER_TEMP/dq/SHA256SUMS" > Formula/dq.rb
+          echo "DQ_TAG=$tag" >> "$GITHUB_ENV"
       - name: Commit
         id: commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Formula/kanareika.rb
-          git diff --cached --quiet && { echo "already at $TAG"; exit 0; }
-          git commit -qm "kanareika $TAG"
+          git add Formula/
+          git diff --cached --quiet && { echo "already at kanareika $TAG, dq ${DQ_TAG:-none}"; exit 0; }
+          git commit -qm "kanareika $TAG, dq ${DQ_TAG:-none}"
           git push -q
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
@@ -56,3 +65,7 @@ jobs:
           brew tap mikekosulin/tap
           brew install mikekosulin/tap/kanareika
           brew test mikekosulin/tap/kanareika
+          if [ -f "$(brew --repository mikekosulin/tap)/Formula/dq.rb" ]; then
+            brew install mikekosulin/tap/dq
+            brew test mikekosulin/tap/dq
+          fi
